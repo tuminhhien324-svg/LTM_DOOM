@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Bài 2 - Buffered Stream</title>
+    <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div th:replace="~{fragments :: header(${active})}"></div>
+<div th:replace="~{fragments :: nav(${active})}"></div>
+
+<div class="container">
+    <div class="card">
+        <h2>Bài 2: So sánh sao chép tệp có / không dùng BufferedInputStream</h2>
+        <p class="muted">Tự tạo file nhị phân mẫu (tối đa <span th:text="${maxMb}">30</span> MB), sao chép bằng 3 cách, kiểm tra SHA-256 và vẽ biểu đồ tốc độ.</p>
+        <div class="row">
+            <div>
+                <label>Dung lượng file test</label>
+                <select id="sizeMb">
+                    <option value="1">1 MB (Raw đọc 1 byte/lần — rất rõ chênh lệch)</option>
+                    <option value="2" selected>2 MB (Raw đọc 1 byte/lần)</option>
+                    <option value="5">5 MB (Raw đọc 64 byte/lần)</option>
+                    <option value="10">10 MB (Raw đọc 64 byte/lần)</option>
+                    <option value="20">20 MB (Raw đọc 64 byte/lần)</option>
+                </select>
+            </div>
+            <div>
+                <label>Kích thước Buffer</label>
+                <select id="bufferSize">
+                    <option value="4096">4 KB (4096 B)</option>
+                    <option value="8192" selected>8 KB (8192 B)</option>
+                    <option value="16384">16 KB (16384 B)</option>
+                    <option value="65536">64 KB (65536 B)</option>
+                </select>
+            </div>
+            <div><label>Người chạy</label><input id="runBy" type="text" value="SV1"></div>
+        </div>
+        <button id="btnRun">Chạy sao chép &amp; Vẽ biểu đồ</button>
+        <div id="err" class="error-box" style="display:none"></div>
+    </div>
+
+    <div class="card" id="resultCard" style="display:none">
+        <h2>Kết quả &amp; Biểu đồ tốc độ I/O (<span id="meta"></span>)</h2>
+        <p><strong>Hệ số tăng tốc (Raw / Buffered Block):</strong> <span class="badge badge-ok" id="speedup"></span></p>
+        <table>
+            <thead>
+            <tr><th>Phương pháp</th><th>Buffer</th><th>Thời gian (ms)</th><th>Tốc độ (MB/s)</th><th>SHA-256</th><th>Toàn vẹn</th></tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+        </table>
+
+        <h3>Biểu đồ tốc độ (MB/s) — cao hơn là nhanh hơn</h3>
+        <div id="speedChart"></div>
+
+        <h3>Biểu đồ thời gian xử lý (ms) — thấp hơn là nhanh hơn</h3>
+        <div id="timeChart"></div>
+    </div>
+</div>
+
+<script>
+document.getElementById('btnRun').onclick = async () => {
+    const btn = document.getElementById('btnRun');
+    const err = document.getElementById('err');
+    err.style.display = 'none';
+    btn.disabled = true;
+    btn.textContent = 'Đang chạy...';
+    try {
+        const res = await fetch('/api/lab2/benchmark', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                sizeMb: Number(document.getElementById('sizeMb').value),
+                bufferSize: Number(document.getElementById('bufferSize').value),
+                runBy: document.getElementById('runBy').value
+            })
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const data = await res.json();
+        document.getElementById('meta').textContent = `${data.fileName} — ${data.fileSizeMb} MB — Session #${data.sessionId}`;
+        document.getElementById('speedup').textContent = `Nhanh hơn ${data.speedupRatio}x`;
+
+        const tbody = document.getElementById('tbody');
+        tbody.innerHTML = '';
+        const maxSpeed = Math.max(...data.results.map(r => r.speedMbS), 0.01);
+        const maxTime = Math.max(...data.results.map(r => r.durationMs), 0.01);
+        const speedChart = document.getElementById('speedChart');
+        const timeChart = document.getElementById('timeChart');
+        speedChart.innerHTML = '';
+        timeChart.innerHTML = '';
+
+        data.results.forEach((r, idx) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td><strong>${esc(r.method)}</strong></td>
+                <td>${r.bufferSizeBytes} B</td>
+                <td>${r.durationMs}</td>
+                <td>${r.speedMbS}</td>
+                <td><code>${esc(r.sha256)}...</code></td>
+                <td><span class="badge ${r.integrityOk ? 'badge-ok' : 'badge-err'}">${r.integrityOk ? 'Khớp' : 'Lệch'}</span></td>`;
+            tbody.appendChild(tr);
+
+            const cls = idx === 0 ? 'warn' : (idx === 2 ? 'alt' : '');
+            const spPct = Math.max(4, (r.speedMbS / maxSpeed) * 100);
+            speedChart.innerHTML += `<div class="bar-wrap"><div class="bar-label">${r.method}</div>
+                <div class="bar-track"><div class="bar-fill ${cls}" style="width:${spPct}%">${r.speedMbS} MB/s</div></div></div>`;
+
+            const tmPct = Math.max(4, (r.durationMs / maxTime) * 100);
+            timeChart.innerHTML += `<div class="bar-wrap"><div class="bar-label">${r.method}</div>
+                <div class="bar-track"><div class="bar-fill ${cls}" style="width:${tmPct}%">${r.durationMs} ms</div></div></div>`;
+        });
+        document.getElementById('resultCard').style.display = 'block';
+    } catch (e) {
+        err.textContent = 'Lỗi: ' + e.message;
+        err.style.display = 'block';
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Chạy sao chép & Vẽ biểu đồ';
+    }
+};
+</script>
+</body>
+</html>

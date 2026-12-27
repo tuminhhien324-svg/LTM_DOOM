@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Bài 6 - Java RMI</title>
+    <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div th:replace="~{fragments :: header(${active})}"></div>
+<div th:replace="~{fragments :: nav(${active})}"></div>
+
+<div class="container">
+    <div class="card">
+        <h2>Bài 6: Kiến trúc Java RMI (Stub → Skeleton → Server)</h2>
+        <p class="muted">Code tách 3 phần: <code>rmi.api</code> (Interface), <code>rmi.server</code> (Implementation), <code>rmi.client</code> (Client). Registry port <strong th:text="${net.rmiRegistryPort}">1099</strong>, exportPort <strong th:text="${net.rmiObjectPort}">1100</strong>.</p>
+        <div class="row">
+            <div>
+                <label>Hàm từ xa</label>
+                <select id="method">
+                    <option value="reverseText">reverseText(String)</option>
+                    <option value="addNumbers">addNumbers(int a, int b)</option>
+                </select>
+            </div>
+            <div id="textWrap"><label>Chuỗi đầu vào</label><input id="textArg" type="text" value="Lap Trinh Mang Java RMI"></div>
+            <div id="numAWrap" style="display:none"><label>Số a</label><input id="numA" type="number" value="15"></div>
+            <div id="numBWrap" style="display:none"><label>Số b</label><input id="numB" type="number" value="27"></div>
+            <div><label>Người chạy</label><input id="runBy" type="text" value="SV3"></div>
+        </div>
+        <button id="btnRun">Gọi hàm từ xa qua RMI</button>
+        <div id="err" class="error-box" style="display:none"></div>
+        <div class="note">
+            <strong>Lưu ý JDK 15+ (máy hiện tại JDK 23):</strong> Công cụ <code>rmic</code> đã bị bỏ. <strong>Stub</strong> được tạo động bằng <em>Dynamic Proxy</em>; vai trò <strong>Skeleton</strong> được xử lý nội bộ bởi <code>UnicastServerRef</code> trong JVM.
+        </div>
+    </div>
+
+    <div class="card" id="resultCard" style="display:none">
+        <h2>Kết quả &amp; Thứ tự thực thi (<span id="meta"></span>)</h2>
+        <p><strong>Input:</strong> <code id="inVal"></code> → <strong>Output:</strong> <span class="badge badge-ok" id="outVal"></span></p>
+        <div id="traceList"></div>
+    </div>
+</div>
+
+<script>
+const methodSel = document.getElementById('method');
+methodSel.onchange = () => {
+    const isAdd = methodSel.value === 'addNumbers';
+    document.getElementById('textWrap').style.display = isAdd ? 'none' : '';
+    document.getElementById('numAWrap').style.display = isAdd ? '' : 'none';
+    document.getElementById('numBWrap').style.display = isAdd ? '' : 'none';
+};
+
+document.getElementById('btnRun').onclick = async () => {
+    const btn = document.getElementById('btnRun');
+    const err = document.getElementById('err');
+    err.style.display = 'none';
+    btn.disabled = true;
+    try {
+        const res = await fetch('/api/lab6/invoke', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                method: methodSel.value,
+                textArg: document.getElementById('textArg').value,
+                a: Number(document.getElementById('numA').value),
+                b: Number(document.getElementById('numB').value),
+                runBy: document.getElementById('runBy').value
+            })
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const data = await res.json();
+        document.getElementById('meta').textContent = `${data.registry} — exportPort ${data.exportPort} — Session #${data.sessionId}`;
+        document.getElementById('inVal').textContent = data.input;
+        document.getElementById('outVal').textContent = data.output;
+        const list = document.getElementById('traceList');
+        list.innerHTML = '';
+        const baseNs = data.traces.length ? data.traces[0].timestampNs : 0;
+        data.traces.forEach(t => {
+            const deltaMs = ((t.timestampNs - baseNs) / 1e6).toFixed(3);
+            const div = document.createElement('div');
+            div.className = 'step-row';
+            div.innerHTML = `<div class="step-num">Bước ${t.stepOrder}</div>
+                <div class="step-comp"><span class="badge badge-info">${esc(t.component)}</span></div>
+                <div style="flex:1">${esc(t.message)}</div>
+                <div class="muted">+${deltaMs} ms</div>`;
+            list.appendChild(div);
+        });
+        document.getElementById('resultCard').style.display = 'block';
+    } catch (e) {
+        err.textContent = 'Lỗi: ' + e.message;
+        err.style.display = 'block';
+    } finally {
+        btn.disabled = false;
+    }
+};
+</script>
+</body>
+</html>

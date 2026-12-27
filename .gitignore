@@ -1,0 +1,7 @@
+target/
+.env
+data/sandbox/
+*.log
+.idea/
+*.iml
+nbproject/private/

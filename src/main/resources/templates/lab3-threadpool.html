@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Bài 3 - TCP ThreadPool</title>
+    <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div th:replace="~{fragments :: header(${active})}"></div>
+<div th:replace="~{fragments :: nav(${active})}"></div>
+
+<div class="container">
+    <div class="card">
+        <h2>Bài 3: Server TCP đa luồng (ThreadPool) — Đảo ngược chuỗi</h2>
+        <p class="muted">Server đang lắng nghe TCP port <strong th:text="${net.tcpPoolPort}">5001</strong> với poolSize = <strong th:text="${net.tcpPoolSize}">5</strong>. Khởi chạy đồng thời ≥ 3 Client song song.</p>
+        <div class="row">
+            <div><label>Số Client song song (≥ 3)</label><input id="clientCount" type="number" value="4" min="3" max="20"></div>
+            <div><label>Người chạy</label><input id="runBy" type="text" value="SV2"></div>
+        </div>
+        <label>Nội dung gửi (mỗi dòng 1 Client, để trống sẽ tự sinh)</label>
+        <textarea id="messages" rows="4">Hello World
+Lap Trinh Mang
+Java ThreadPool
+SQL Server SSMS</textarea>
+        <button id="btnRun">Chạy đồng loạt các Client</button>
+        <div id="err" class="error-box" style="display:none"></div>
+    </div>
+
+    <div class="card" id="resultCard" style="display:none">
+        <h2>Kết quả phản hồi song song (<span id="meta"></span>)</h2>
+        <table>
+            <thead>
+            <tr><th>Client</th><th>Thread xử lý</th><th>Chuỗi gửi</th><th>Chuỗi đảo ngược</th><th>Latency (ms)</th><th>Trạng thái</th></tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+        </table>
+    </div>
+
+    <div class="card">
+        <h2>Log phía ThreadPool Server</h2>
+        <pre class="console" id="serverLogs" th:text="${#strings.listJoin(logs, '&#10;')}">Chưa có log...</pre>
+    </div>
+</div>
+
+<script>
+document.getElementById('btnRun').onclick = async () => {
+    const btn = document.getElementById('btnRun');
+    const err = document.getElementById('err');
+    err.style.display = 'none';
+    btn.disabled = true;
+    try {
+        const lines = document.getElementById('messages').value.split('\n').map(s => s.trim()).filter(Boolean);
+        const res = await fetch('/api/tcp/pool/burst', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                clientCount: Number(document.getElementById('clientCount').value),
+                messages: lines,
+                runBy: document.getElementById('runBy').value
+            })
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const data = await res.json();
+        document.getElementById('meta').textContent = `${data.clientCount} client — port ${data.port} — Session #${data.sessionId}`;
+        const tbody = document.getElementById('tbody');
+        tbody.innerHTML = '';
+        data.results.forEach(r => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td><strong>${esc(r.clientId)}</strong></td>
+                <td><code>${esc(r.threadName)}</code></td>
+                <td>${esc(r.request)}</td>
+                <td><strong>${esc(r.reversed)}</strong></td>
+                <td>${r.latencyMs.toFixed(3)}</td>
+                <td><span class="badge ${r.success ? 'badge-ok' : 'badge-err'}">${esc(r.success ? 'OK' : r.error)}</span></td>`;
+            tbody.appendChild(tr);
+        });
+        document.getElementById('serverLogs').textContent = (data.serverLogs || []).join('\n');
+        document.getElementById('resultCard').style.display = 'block';
+    } catch (e) {
+        err.textContent = 'Lỗi: ' + e.message;
+        err.style.display = 'block';
+    } finally {
+        btn.disabled = false;
+    }
+};
+</script>
+</body>
+</html>

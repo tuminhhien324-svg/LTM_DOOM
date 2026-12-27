@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Bài 1 - Byte vs Char Stream</title>
+    <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div th:replace="~{fragments :: header(${active})}"></div>
+<div th:replace="~{fragments :: nav(${active})}"></div>
+
+<div class="container">
+    <div class="card">
+        <h2>Bài 1: FileInputStream (Byte) vs FileReader (Ký tự)</h2>
+        <p class="muted">Ghi tệp .txt UTF-8 rồi đọc bằng 3 cách để so sánh tốc độ và kiểm tra dấu tiếng Việt.</p>
+        <div class="row">
+            <div><label>Tên tệp (.txt)</label><input id="fileName" type="text" value="sample_b1.txt"></div>
+            <div><label>Số lần lặp dòng</label><input id="repeatCount" type="number" value="2000" min="1" max="50000"></div>
+            <div><label>Số vòng đo</label><input id="iterations" type="number" value="5" min="1" max="20"></div>
+            <div><label>Người chạy</label><input id="runBy" type="text" value="SV1"></div>
+        </div>
+        <label>Nội dung mẫu</label>
+        <textarea id="content" rows="2">Xin chào Lập Trình Mạng Java — So sánh FileInputStream và FileReader (UTF-8 tiếng Việt).</textarea>
+        <button id="btnRun">Ghi file &amp; So sánh tốc độ</button>
+        <div id="err" class="error-box" style="display:none"></div>
+    </div>
+
+    <div class="card" id="resultCard" style="display:none">
+        <h2>Kết quả đo (<span id="meta"></span>)</h2>
+        <table>
+            <thead>
+            <tr><th>Kiểu luồng</th><th>Đơn vị đọc</th><th>Thời gian (ms)</th><th>Tốc độ (MB/s)</th><th>Tiếng Việt</th><th>Ghi chú</th></tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+        </table>
+        <h3>Xem trước nội dung đọc được</h3>
+        <div id="previews"></div>
+    </div>
+</div>
+
+<script>
+document.getElementById('btnRun').onclick = async () => {
+    const btn = document.getElementById('btnRun');
+    const err = document.getElementById('err');
+    err.style.display = 'none';
+    btn.disabled = true;
+    try {
+        const res = await fetch('/api/lab1/compare', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                fileName: document.getElementById('fileName').value,
+                content: document.getElementById('content').value,
+                repeatCount: Number(document.getElementById('repeatCount').value),
+                iterations: Number(document.getElementById('iterations').value),
+                runBy: document.getElementById('runBy').value
+            })
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const data = await res.json();
+        document.getElementById('meta').textContent = `${data.fileName} — ${(data.fileSizeBytes / 1024).toFixed(1)} KB — Session #${data.sessionId}`;
+        const tbody = document.getElementById('tbody');
+        const previews = document.getElementById('previews');
+        tbody.innerHTML = '';
+        previews.innerHTML = '';
+        data.results.forEach(r => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td><strong>${esc(r.streamType)}</strong></td>
+                <td>${r.unitsRead.toLocaleString()}</td>
+                <td>${r.durationMs}</td>
+                <td>${r.speedMbS}</td>
+                <td><span class="badge ${r.vietnameseIntact ? 'badge-ok' : 'badge-err'}">${r.vietnameseIntact ? 'Đúng' : 'Lỗi dấu'}</span></td>
+                <td>${esc(r.note)}</td>`;
+            tbody.appendChild(tr);
+            const title = document.createElement('div');
+            title.innerHTML = `<strong>${esc(r.streamType)}:</strong>`;
+            const pre = document.createElement('pre');
+            pre.className = 'console';
+            pre.textContent = r.preview;
+            previews.appendChild(title);
+            previews.appendChild(pre);
+        });
+        document.getElementById('resultCard').style.display = 'block';
+    } catch (e) {
+        err.textContent = 'Lỗi: ' + e.message;
+        err.style.display = 'block';
+    } finally {
+        btn.disabled = false;
+    }
+};
+</script>
+</body>
+</html>

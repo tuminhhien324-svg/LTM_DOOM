@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Lịch sử Database (SQL Server)</title>
+    <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div th:replace="~{fragments :: header(${active})}"></div>
+<div th:replace="~{fragments :: nav(${active})}"></div>
+
+<div class="container">
+    <div class="card">
+        <h2>Lịch sử các phiên chạy (SQL Server: LTM_DeLe_DB)</h2>
+        <div class="row">
+            <div>
+                <label>Lọc theo bài</label>
+                <select id="topicFilter">
+                    <option value="">Tất cả (1–6)</option>
+                    <option value="1">Bài 1: Byte vs Char</option>
+                    <option value="2">Bài 2: Buffered Stream</option>
+                    <option value="3">Bài 3: ThreadPool TCP</option>
+                    <option value="4">Bài 4: TCP Socket OK</option>
+                    <option value="5">Bài 5: UDP Ping/Pong</option>
+                    <option value="6">Bài 6: Java RMI</option>
+                </select>
+            </div>
+            <div style="flex:0;white-space:nowrap">
+                <button id="btnFilter" type="button">Lọc</button>
+                <a id="btnCsv" class="btn btn-light" href="/api/history/export.csv">Xuất CSV</a>
+            </div>
+        </div>
+        <table>
+            <thead>
+            <tr><th>ID</th><th>Bài</th><th>Tên bài</th><th>Người chạy</th><th>Chế độ</th><th>Thời gian</th><th>Xóa</th></tr>
+            </thead>
+            <tbody id="tbody">
+            <tr th:each="s : ${sessions}">
+                <td th:text="${s.id}">1</td>
+                <td th:text="${s.topicNo}">1</td>
+                <td th:text="${s.topicName}">Name</td>
+                <td th:text="${s.runBy}">User</td>
+                <td th:text="${s.mode}">WEB</td>
+                <td th:text="${s.startedAt}">Time</td>
+                <td><button class="btn-danger" type="button" th:attr="data-id=${s.id}" onclick="delRow(this)">Xóa</button></td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+async function loadRows() {
+    const t = document.getElementById('topicFilter').value;
+    const url = t ? `/api/history?topicNo=${t}` : '/api/history';
+    document.getElementById('btnCsv').href = t ? `/api/history/export.csv?topicNo=${t}` : '/api/history/export.csv';
+    const res = await fetch(url);
+    const list = await res.json();
+    const tbody = document.getElementById('tbody');
+    tbody.innerHTML = '';
+    if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="muted">Chưa có dữ liệu.</td></tr>';
+        return;
+    }
+    list.forEach(s => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${s.id}</td><td>${s.topicNo}</td><td>${esc(s.topicName)}</td>
+            <td>${esc(s.runBy)}</td><td>${esc(s.mode)}</td><td>${esc(s.startedAt)}</td>
+            <td><button class="btn-danger" type="button" data-id="${s.id}" onclick="delRow(this)">Xóa</button></td>`;
+        tbody.appendChild(tr);
+    });
+}
+async function delRow(btn) {
+    const id = btn.getAttribute('data-id');
+    await fetch(`/api/history/${id}`, {method: 'DELETE'});
+    loadRows();
+}
+document.getElementById('btnFilter').onclick = loadRows;
+</script>
+</body>
+</html>

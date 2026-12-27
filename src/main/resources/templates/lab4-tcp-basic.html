@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Bài 4 - TCP Socket cơ bản</title>
+    <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div th:replace="~{fragments :: header(${active})}"></div>
+<div th:replace="~{fragments :: nav(${active})}"></div>
+
+<div class="container">
+    <div class="card">
+        <h2>Bài 4: Kiến trúc Client/Server &amp; Socket TCP (&quot;Received OK&quot;)</h2>
+        <p class="muted">Server đang lắng nghe TCP port <strong th:text="${net.tcpBasicPort}">5000</strong>. Gửi chuỗi bất kỳ để Server in log và phản hồi <code>Received OK</code>.</p>
+        <div class="row">
+            <div style="flex:3"><label>Chuỗi gửi lên Server</label><input id="message" type="text" value="Xin chào Server TCP!"></div>
+            <div><label>Người chạy</label><input id="runBy" type="text" value="SV2"></div>
+        </div>
+        <button id="btnSend">Gửi qua TCP Socket</button>
+        <div id="err" class="error-box" style="display:none"></div>
+        <div id="resultBox" class="note" style="display:none"></div>
+    </div>
+
+    <div class="grid-2">
+        <div class="card">
+            <h3>Console phía Server (port <span th:text="${net.tcpBasicPort}">5000</span>)</h3>
+            <pre class="console" id="serverLogs" th:text="${#strings.listJoin(logs, '&#10;')}">Chưa có log...</pre>
+        </div>
+        <div class="card">
+            <h3>Console phía Client</h3>
+            <pre class="console" id="clientLogs">Chưa gửi tin nhắn nào.</pre>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Demo 2 cửa sổ console rời</h3>
+        <pre class="console">1. Mở scripts\run_b4_server.bat  (hoặc tắt NETWORK_AUTO_START nếu dùng cùng port 5000)
+2. Mở scripts\run_b4_client.bat  (nhập chuỗi -> nhận "Received OK")</pre>
+    </div>
+</div>
+
+<script>
+const clientHistory = [];
+document.getElementById('btnSend').onclick = async () => {
+    const btn = document.getElementById('btnSend');
+    const err = document.getElementById('err');
+    err.style.display = 'none';
+    btn.disabled = true;
+    try {
+        const res = await fetch('/api/tcp/basic/send', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                message: document.getElementById('message').value,
+                runBy: document.getElementById('runBy').value
+            })
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const data = await res.json();
+        const box = document.getElementById('resultBox');
+        box.innerHTML = `Đã gửi tới <strong>${esc(data.endpoint)}</strong> → Phản hồi: <span class="badge badge-ok">${esc(data.received)}</span> (${data.latencyMs} ms, Session #${data.sessionId})`;
+        box.style.display = 'block';
+        clientHistory.unshift(`[Client] Gửi: "${data.sent}" -> Nhận: "${data.received}" (${data.latencyMs} ms)`);
+        document.getElementById('clientLogs').textContent = clientHistory.join('\n');
+        document.getElementById('serverLogs').textContent = (data.serverLogs || []).join('\n');
+    } catch (e) {
+        err.textContent = 'Lỗi: ' + e.message;
+        err.style.display = 'block';
+    } finally {
+        btn.disabled = false;
+    }
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Bài 5 - UDP Ping/Pong</title>
+    <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div th:replace="~{fragments :: header(${active})}"></div>
+<div th:replace="~{fragments :: nav(${active})}"></div>
+
+<div class="container">
+    <div class="card">
+        <h2>Bài 5: UDP (DatagramSocket / DatagramPacket) — Ping → Pong</h2>
+        <p class="muted">Server UDP đang lắng nghe port <strong th:text="${net.udpPort}">6000</strong>. Có thể nhập <code>127.0.0.1</code> hoặc IP máy khác trong mạng LAN.</p>
+        <div class="row">
+            <div><label>Target IP</label><input id="targetIp" type="text" value="127.0.0.1"></div>
+            <div><label>UDP Port</label><input id="port" type="number" th:value="${net.udpPort}" value="6000"></div>
+            <div><label>Payload</label><input id="payload" type="text" value="Ping"></div>
+            <div><label>Người chạy</label><input id="runBy" type="text" value="SV3"></div>
+        </div>
+        <button id="btnPing">Gửi UDP Ping</button>
+        <button id="btnNetstat" class="btn-light" type="button">Kiểm tra netstat</button>
+        <div id="err" class="error-box" style="display:none"></div>
+        <div id="resultBox" class="note" style="display:none"></div>
+    </div>
+
+    <div class="grid-2">
+        <div class="card">
+            <h3>Kết quả lệnh kiểm tra port (netstat)</h3>
+            <pre class="console" id="netstatOut">Bấm &quot;Kiểm tra netstat&quot; để xem port UDP đang lắng nghe.</pre>
+        </div>
+        <div class="card">
+            <h3>Log phía UDP Server</h3>
+            <pre class="console" id="serverLogs" th:text="${#strings.listJoin(logs, '&#10;')}">Chưa có log...</pre>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('btnPing').onclick = async () => {
+    const btn = document.getElementById('btnPing');
+    const err = document.getElementById('err');
+    err.style.display = 'none';
+    btn.disabled = true;
+    try {
+        const res = await fetch('/api/lab5/ping', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                targetIp: document.getElementById('targetIp').value,
+                port: Number(document.getElementById('port').value),
+                payload: document.getElementById('payload').value,
+                runBy: document.getElementById('runBy').value
+            })
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const data = await res.json();
+        const box = document.getElementById('resultBox');
+        const cls = data.status === 'OK' ? 'badge-ok' : 'badge-err';
+        box.innerHTML = `Gửi <strong>${esc(data.payloadSent)}</strong> → <strong>${esc(data.targetIp)}:${data.targetPort}</strong> | Nhận: <strong>${esc(data.payloadReceived ?? '(none)')}</strong> | RTT: <strong>${data.rttMs} ms</strong> | <span class="badge ${cls}">${esc(data.status)}</span> (Session #${data.sessionId})`
+            + (data.error ? ` — ${esc(data.error)}` : '');
+        box.style.display = 'block';
+        document.getElementById('netstatOut').textContent = data.netstat || '';
+        document.getElementById('serverLogs').textContent = (data.serverLogs || []).join('\n');
+    } catch (e) {
+        err.textContent = 'Lỗi: ' + e.message;
+        err.style.display = 'block';
+    } finally {
+        btn.disabled = false;
+    }
+};
+
+document.getElementById('btnNetstat').onclick = async () => {
+    const p = Number(document.getElementById('port').value) || 6000;
+    const res = await fetch(`/api/lab5/netstat?port=${p}`);
+    const data = await res.json();
+    document.getElementById('netstatOut').textContent = data.output || '';
+};
+</script>
+</body>
+</html>

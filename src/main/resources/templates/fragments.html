@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<body>
+<header th:fragment="header(active)" class="topbar">
+    <script src="/js/common.js"></script>
+    <h1>Lập Trình Mạng — Báo Cáo Cuối Kỳ (Đề Lẻ)</h1>
+    <div class="status-bar">
+        TCP [[${net.tcpBasicPort}]]: <strong th:text="${tcpBasicUp ? 'ON' : 'OFF'}">ON</strong> |
+        Pool [[${net.tcpPoolPort}]]: <strong th:text="${tcpPoolUp ? 'ON' : 'OFF'}">ON</strong> |
+        UDP [[${net.udpPort}]]: <strong th:text="${udpUp ? 'ON' : 'OFF'}">ON</strong> |
+        RMI [[${net.rmiRegistryPort}]]: <strong th:text="${rmiUp ? 'ON' : 'OFF'}">ON</strong>
+    </div>
+</header>
+<nav th:fragment="nav(active)" class="nav">
+    <a href="/" th:classappend="${active == 'home' ? 'active' : ''}">Trang chủ</a>
+    <a href="/lab1" th:classappend="${active == 'lab1' ? 'active' : ''}">1. Byte vs Char</a>
+    <a href="/lab2" th:classappend="${active == 'lab2' ? 'active' : ''}">2. Buffered Stream</a>
+    <a href="/lab3" th:classappend="${active == 'lab3' ? 'active' : ''}">3. ThreadPool TCP</a>
+    <a href="/lab4" th:classappend="${active == 'lab4' ? 'active' : ''}">4. TCP Socket OK</a>
+    <a href="/lab5" th:classappend="${active == 'lab5' ? 'active' : ''}">5. UDP Ping/Pong</a>
+    <a href="/lab6" th:classappend="${active == 'lab6' ? 'active' : ''}">6. Java RMI</a>
+    <a href="/history" th:classappend="${active == 'history' ? 'active' : ''}">Lịch sử DB</a>
+</nav>
+</body>
+</html>

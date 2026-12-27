@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>LTM Đề Lẻ - Trang chủ</title>
+    <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div th:replace="~{fragments :: header(${active})}"></div>
+<div th:replace="~{fragments :: nav(${active})}"></div>
+
+<div class="container">
+    <div class="card">
+        <h2>Tổng quan hệ thống (1 Project • SQL Server SSMS)</h2>
+        <p class="muted">Tất cả 6 bài demo đều chạy thật trên Java Server và tự động lưu kết quả vào database <strong>LTM_DeLe_DB</strong>.</p>
+        <div class="grid-3">
+            <div class="stat"><div class="num" th:text="${summary.sessions}">0</div><div>Tổng phiên chạy</div></div>
+            <div class="stat"><div class="num" th:text="${summary.ioLogs}">0</div><div>Log I/O (Bài 1 &amp; 2)</div></div>
+            <div class="stat"><div class="num" th:text="${summary.tcpLogs + summary.udpLogs + summary.rmiLogs}">0</div><div>Log mạng (Bài 3–6)</div></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Danh sách 6 bài demo</h2>
+        <table>
+            <thead>
+            <tr>
+                <th>Bài</th>
+                <th>Nội dung</th>
+                <th>Cổng / Cơ chế</th>
+                <th>Số lần chạy</th>
+                <th>Thao tác</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr><td>1</td><td>Luồng byte (FileInputStream) vs luồng ký tự (FileReader)</td><td>File I/O (.txt UTF-8)</td><td th:text="${summary.byTopic[1]}">0</td><td><a class="btn" href="/lab1" style="margin:0;padding:4px 10px">Mở</a></td></tr>
+            <tr><td>2</td><td>Sao chép tệp lớn có / không dùng BufferedInputStream + biểu đồ</td><td>Buffered Stream + SHA-256</td><td th:text="${summary.byTopic[2]}">0</td><td><a class="btn" href="/lab2" style="margin:0;padding:4px 10px">Mở</a></td></tr>
+            <tr><td>3</td><td>Server TCP đa luồng (ThreadPool), đảo ngược chuỗi</td><td>TCP <span th:text="${net.tcpPoolPort}">5001</span> (pool=<span th:text="${net.tcpPoolSize}">5</span>)</td><td th:text="${summary.byTopic[3]}">0</td><td><a class="btn" href="/lab3" style="margin:0;padding:4px 10px">Mở</a></td></tr>
+            <tr><td>4</td><td>TCP Client/Server cơ bản phản hồi &quot;Received OK&quot;</td><td>TCP <span th:text="${net.tcpBasicPort}">5000</span></td><td th:text="${summary.byTopic[4]}">0</td><td><a class="btn" href="/lab4" style="margin:0;padding:4px 10px">Mở</a></td></tr>
+            <tr><td>5</td><td>UDP DatagramSocket / DatagramPacket (Ping → Pong) + netstat</td><td>UDP <span th:text="${net.udpPort}">6000</span></td><td th:text="${summary.byTopic[5]}">0</td><td><a class="btn" href="/lab5" style="margin:0;padding:4px 10px">Mở</a></td></tr>
+            <tr><td>6</td><td>Kiến trúc Java RMI (Interface / Server / Client + trace)</td><td>RMI <span th:text="${net.rmiRegistryPort}">1099</span> / <span th:text="${net.rmiObjectPort}">1100</span></td><td th:text="${summary.byTopic[6]}">0</td><td><a class="btn" href="/lab6" style="margin:0;padding:4px 10px">Mở</a></td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+</body>
+</html>
